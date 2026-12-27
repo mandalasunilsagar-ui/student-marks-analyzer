@@ -1,98 +1,119 @@
 
 import json
-import os
 from pathlib import Path
 
-# Student records are stored locally beside this Python file.
-DATA_FILE = Path(__file__).resolve().parent / "students.json"
+# Student data is stored beside this Python file.
+DATA_FILE = Path(__file__).resolve().with_name("students.json")
 
 
 def load_students():
-    """Load student records from the JSON file."""
+    """Load saved student records from JSON."""
     if not DATA_FILE.exists():
+        print("No previous records found. Starting fresh.")
         return []
 
     try:
-        with open(DATA_FILE, "r", encoding="utf-8") as file:
-            data = json.load(file)
+        with DATA_FILE.open("r", encoding="utf-8") as file:
+            records = json.load(file)
 
-        if not isinstance(data, list):
-            print("Warning: Invalid data format. Records were not loaded.")
-            return None
+        if not isinstance(records, list):
+            raise ValueError("Invalid database format.")
 
         print("Previous student records loaded successfully!")
-        return data
+        return records
 
-    except (json.JSONDecodeError, OSError) as error:
-        print(f"Could not load student records: {error}")
+    except (json.JSONDecodeError, ValueError) as error:
+        print("Database error:", error)
+        print("Existing file will not be overwritten.")
+        return None
+
+    except OSError as error:
+        print("Could not read student records:", error)
         return None
 
 
 def save_students():
-    """Save student records safely to the JSON file."""
-    temporary_file = DATA_FILE.with_suffix(".tmp")
-
+    """Save student records to JSON."""
     try:
-        with open(temporary_file, "w", encoding="utf-8") as file:
+        with DATA_FILE.open("w", encoding="utf-8") as file:
             json.dump(students, file, indent=4)
 
-        os.replace(temporary_file, DATA_FILE)
         print("Student records saved successfully!")
 
-    except (OSError, TypeError) as error:
-        print(f"Could not save student records: {error}")
-
-        if temporary_file.exists():
-            temporary_file.unlink()
+    except OSError as error:
+        print("Error saving records:", error)
 
 
-def get_non_empty_input(prompt):
-    """Accept only non-empty input."""
+def get_student_details():
     while True:
-        value = input(prompt).strip()
+        name = input("Enter Student Name: ").strip()
+        if name:
+            break
+        print("Name cannot be empty.")
 
-        if value:
-            return value
+    while True:
+        roll_number = input("Enter Roll Number: ").strip()
+        if roll_number:
+            break
+        print("Roll number cannot be empty.")
 
-        print("This field cannot be empty. Please try again.")
+    return name, roll_number
 
 
 def get_subject_count():
-    """Accept a subject count between 1 and 20."""
     while True:
         try:
-            count = int(input("Enter Number of Subjects: "))
-
+            count = int(input("Enter Number of Subjects (1-20): "))
             if 1 <= count <= 20:
                 return count
-
-            print("Please enter a number between 1 and 20.")
-
+            print("Enter a number between 1 and 20.")
         except ValueError:
             print("Please enter a valid whole number.")
 
 
 def get_valid_marks(subject_name):
-    """Accept marks between 0 and 100."""
     while True:
         try:
-            marks = float(input(f"Enter marks for {subject_name}: "))
-
+            marks = float(
+                input(f"Enter marks for {subject_name} (0-100): ")
+            )
             if 0 <= marks <= 100:
                 return marks
-
             print("Marks must be between 0 and 100.")
-
         except ValueError:
             print("Please enter a valid number.")
 
 
+def collect_subject_marks():
+    subjects = []
+    count = get_subject_count()
+
+    for i in range(count):
+        print(f"\nSubject {i + 1}")
+
+        while True:
+            subject_name = input("Enter Subject Name: ").strip()
+            if subject_name:
+                break
+            print("Subject name cannot be empty.")
+
+        marks = get_valid_marks(subject_name)
+
+        subjects.append({
+            "name": subject_name,
+            "marks": marks
+        })
+
+    return subjects
+
+
 def calculate_result(subjects):
-    """Calculate total, average, percentage, grade and result."""
-    total = sum(subject["marks"] for subject in subjects)
-    maximum_marks = len(subjects) * 100
+    marks = [subject["marks"] for subject in subjects]
+
+    total = sum(marks)
+    maximum = len(subjects) * 100
     average = total / len(subjects)
-    percentage = (total / maximum_marks) * 100
+    percentage = (total / maximum) * 100
 
     if percentage >= 90:
         grade = "A+"
@@ -107,15 +128,11 @@ def calculate_result(subjects):
     else:
         grade = "F"
 
-    result = (
-        "PASS"
-        if all(subject["marks"] >= 35 for subject in subjects)
-        else "FAIL"
-    )
+    result = "PASS" if all(mark >= 35 for mark in marks) else "FAIL"
 
     return {
         "total": total,
-        "maximum_marks": maximum_marks,
+        "maximum": maximum,
         "average": average,
         "percentage": percentage,
         "grade": grade,
@@ -124,54 +141,40 @@ def calculate_result(subjects):
 
 
 def display_report(student):
-    """Display an individual student's marks report."""
+    print("\n" + "=" * 45)
+    print("         STUDENT ACADEMIC REPORT")
+    print("=" * 45)
+
+    print("Student Name:", student["name"])
+    print("Roll Number:", student["roll_number"])
+
+    print("\nSUBJECT-WISE MARKS")
+    for subject in student["subjects"]:
+        print(f'{subject["name"]}: {subject["marks"]}')
+
     performance = calculate_result(student["subjects"])
 
-    print("\n========== STUDENT REPORT ==========")
-    print(f"Student Name : {student['name']}")
-    print(f"Roll Number  : {student['roll_number']}")
-    print("------------------------------------")
-
-    for number, subject in enumerate(student["subjects"], start=1):
-        print(f"{number}. {subject['name']}: {subject['marks']}")
-
-    print("------------------------------------")
-    print(
-        f"Total       : {performance['total']}"
-        f"/{performance['maximum_marks']}"
-    )
-    print(f"Average     : {performance['average']:.2f}")
-    print(f"Percentage  : {performance['percentage']:.2f}%")
-    print(f"Grade       : {performance['grade']}")
-    print(f"Result      : {performance['result']}")
-    print("====================================")
+    print("\nACADEMIC PERFORMANCE")
+    print("Total Marks:", performance["total"])
+    print("Maximum Marks:", performance["maximum"])
+    print("Average:", round(performance["average"], 2))
+    print("Percentage:", round(performance["percentage"], 2), "%")
+    print("Grade:", performance["grade"])
+    print("Final Result:", performance["result"])
+    print("=" * 45)
 
 
 def add_student():
-    """Collect and save a new student's details."""
     print("\n========== ADD NEW STUDENT ==========")
 
-    name = get_non_empty_input("Enter Student Name: ")
-    roll_number = get_non_empty_input("Enter Roll Number: ")
+    name, roll_number = get_student_details()
 
     for student in students:
         if student["roll_number"].lower() == roll_number.lower():
-            print("This roll number already exists!")
+            print("A student with this roll number already exists.")
             return
 
-    count = get_subject_count()
-    subjects = []
-
-    for number in range(1, count + 1):
-        print(f"\nSubject {number}")
-
-        subject_name = get_non_empty_input("Enter Subject Name: ")
-        marks = get_valid_marks(subject_name)
-
-        subjects.append({
-            "name": subject_name,
-            "marks": marks
-        })
+    subjects = collect_subject_marks()
 
     student = {
         "name": name,
@@ -187,61 +190,61 @@ def add_student():
 
 
 def view_all_students():
-    """Display all student records."""
     print("\n========== ALL STUDENTS ==========")
 
     if not students:
-        print("No student records found.")
+        print("No student records available.")
         return
 
-    for number, student in enumerate(students, start=1):
+    print("Total Students:", len(students))
+
+    for index, student in enumerate(students, start=1):
         performance = calculate_result(student["subjects"])
 
-        print(f"\nStudent {number}")
-        print(f"Name       : {student['name']}")
-        print(f"Roll Number: {student['roll_number']}")
-        print(f"Percentage : {performance['percentage']:.2f}%")
-        print(f"Grade      : {performance['grade']}")
-        print(f"Result     : {performance['result']}")
-
-    print("\n==================================")
+        print(f"\nStudent {index}")
+        print("Name:", student["name"])
+        print("Roll Number:", student["roll_number"])
+        print("Percentage:", round(performance["percentage"], 2), "%")
+        print("Grade:", performance["grade"])
+        print("Result:", performance["result"])
 
 
 def search_student():
-    """Search for a student using their roll number."""
-    roll_number = get_non_empty_input("Enter Roll Number to Search: ")
+    roll_number = input("Enter Roll Number to Search: ").strip()
 
     for student in students:
         if student["roll_number"].lower() == roll_number.lower():
+            print("\nStudent Found!")
             display_report(student)
             return
 
-    print("Student not found!")
+    print("Student not found.")
 
 
 def view_student_report():
-    """Display a report using the student's roll number."""
-    roll_number = get_non_empty_input("Enter Roll Number: ")
+    roll_number = input("Enter Roll Number: ").strip()
 
     for student in students:
         if student["roll_number"].lower() == roll_number.lower():
             display_report(student)
             return
 
-    print("Student not found!")
+    print("No student record found.")
 
 
 def main():
-    """Display the application menu."""
     while True:
-        print("\n===== STUDENT MARKS ANALYZER =====")
+        print("\n" + "=" * 45)
+        print("          STUDENT MARKS ANALYZER")
+        print("=" * 45)
         print("1. Add New Student")
         print("2. View All Students")
         print("3. Search Student")
         print("4. View Student Report")
-        print("5. Exit")
+        print("5. Exit Application")
+        print("=" * 45)
 
-        choice = input("Enter Your Choice: ").strip()
+        choice = input("Enter Your Choice (1-5): ").strip()
 
         if choice == "1":
             add_student()
@@ -252,18 +255,19 @@ def main():
         elif choice == "4":
             view_student_report()
         elif choice == "5":
-            save_students()
-            print("Thank you for using Student Marks Analyzer!")
+            print("\nThank you for using Student Marks Analyzer!")
             break
         else:
             print("Invalid choice. Please select 1 to 5.")
 
+    save_students()
 
-# Load existing records before starting the application.
-students = load_students()
 
-if students is None:
-    print("Application stopped to protect existing records.")
-else:
-    if __name__ == "__main__":
+if __name__ == "__main__":
+    loaded_students = load_students()
+
+    if loaded_students is not None:
+        students = loaded_students
         main()
+    else:
+        print("Application stopped to protect existing records.")
