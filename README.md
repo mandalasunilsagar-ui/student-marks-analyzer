@@ -42,7 +42,12 @@ student-marks-analyzer/
 ├── main.py
 ├── Student_Marks_Analyzer.ipynb
 ├── README.md
-└── .gitignore
+├── .gitignore
+│
+└── screenshots/
+    ├── main-menu.png
+    ├── Student-report.png
+    └── json-storage.png
 ```
 
 ## 5. How to Run
